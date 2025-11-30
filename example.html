@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Expense Tracker — Single File</title>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --card: #ffffff;
+      --muted: #6b7280;
+      --accent: #0ea5a4
+    }
+
+    body {
+      font-family: Inter, system-ui, Segoe UI, Roboto, Arial;
+      background: var(--bg);
+      margin: 0;
+      padding: 24px;
+      color: #111
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 20px
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 10px;
+      padding: 16px;
+      box-shadow: 0 6px 18px rgba(16, 24, 40, 0.06);
+    }
+
+    form {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr auto;
+      gap: 10px;
+      align-items: end
+    }
+
+    label {
+      font-size: 12px;
+      color: var(--muted);
+      display: block;
+      margin-bottom: 6px
+    }
+
+    input,
+    select {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid #e6e9ef;
+      border-radius: 6px
+    }
+
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: 0;
+      padding: 10px 12px;
+      border-radius: 8px;
+      cursor: pointer
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 420px;
+      gap: 18px;
+      margin-top: 16px
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse
+    }
+
+    th,
+    td {
+      padding: 8px;
+      border-bottom: 1px solid #f0f2f5;
+      text-align: left;
+      font-size: 14px
+    }
+
+    .muted {
+      color: var(--muted)
+    }
+
+    .small {
+      font-size: 13px
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center
+    }
+
+    .pill {
+      background: #eef2f2;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-weight: 600
+    }
+
+    .right-align {
+      text-align: right
+    }
+
+    .danger {
+      background: #ffefef;
+      color: #c02020;
+      border-radius: 6px;
+      padding: 6px 8px;
+      border: 1px solid #ffdcdc
+    }
+
+    @media (max-width:900px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+
+      .card {
+        padding: 12px
+      }
+
+      form {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <header>
+      <h1>Expense Tracker</h1>
+      <div class="muted small">LocalStorage • Monthly report • Charts (Chart.js)</div>
+    </header>
+
+    <section class="card">
+      <form id="expenseForm">
+        <div>
+          <label for="date">Date</label>
+          <input type="date" id="date" required />
+        </div>
+        <div>
+          <label for="category">Category</label>
+          <select id="category" required>
+            <option value="Food">Food</option>
+            <option value="Transport">Transport</option>
+            <option value="Bills">Bills</option>
+            <option value="Shopping">Shopping</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div>
+          <label for="amount">Amount (PKR)</label>
+          <input type="number" id="amount" min="0" step="0.01" required />
+        </div>
+        <div>
+          <label for="desc">Description</label>
+          <input type="text" id="desc" placeholder="e.g. chai, taxi" />
+        </div>
+        <div style="grid-column:1 / -1;display:flex;justify-content:flex-end;margin-top:8px;gap:8px">
+          <button type="submit">Add Expense</button>
+          <button type="button" id="clearAll" class="danger">Clear All</button>
+        </div>
+      </form>
+
+      <div class="grid">
+        <div class="card" style="padding:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <div class="muted">Expenses</div>
+            <div class="top-actions">
+              <label class="muted small">Month</label>
+              <input type="month" id="monthSelector" />
+            </div>
+          </div>
+
+          <div style="max-height:360px;overflow:auto">
+            <table id="expensesTable">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Category</th>
+                  <th>Description</th>
+                  <th>Amount</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;margin-top:12px">
+            <div class="muted small">Total:</div>
+            <div id="totalAmount" class="pill">PKR 0</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card" style="margin-bottom:12px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+              <div class="muted">Charts</div>
+              <div class="small muted">Category breakdown & daily totals</div>
+            </div>
+            <canvas id="categoryChart" height="220"></canvas>
+          </div>
+
+          <div class="card">
+            <div style="margin-bottom:8px" class="muted small">Daily totals (selected month)</div>
+            <canvas id="dailyChart" height="220"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer style="margin-top:18px;color:var(--muted);font-size:13px;text-align:center">
+      Save file and open in browser. Charts update automatically when you add or delete expenses.
+    </footer>
+  </div>
+
+  <script>
+    // ---------- Storage helpers ----------
+    const STORAGE_KEY = 'expenses_v1';
+    function loadExpenses() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) { console.error(e); return [] }
+    }
+    function saveExpenses(arr) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+    }
+
+    // ---------- Utilities ----------
+    function formatMoney(n) { return 'PKR ' + Number(n).toLocaleString(); }
+    function uid() { return Date.now() + '-' + Math.floor(Math.random() * 1000); }
+
+    // ---------- App state ----------
+    let expenses = loadExpenses();
+    const form = document.getElementById('expenseForm');
+    const tableBody = document.querySelector('#expensesTable tbody');
+    const totalAmountEl = document.getElementById('totalAmount');
+    const monthSelector = document.getElementById('monthSelector');
+
+    // Charts
+    let categoryChart = null, dailyChart = null;
+    const catCtx = document.getElementById('categoryChart').getContext('2d');
+    const dailyCtx = document.getElementById('dailyChart').getContext('2d');
+
+    // Initialize month selector to current month
+    (function initMonth() {
+      const now = new Date();
+      monthSelector.value = now.toISOString().slice(0, 7);
+    })();
+
+    // ---------- Rendering ----------
+    function renderTable(filterMonth) {
+      tableBody.innerHTML = '';
+      let filtered = expenses;
+      if (filterMonth) {
+        const [y, m] = filterMonth.split('-').map(Number);
+        filtered = expenses.filter(e => {
+          const d = new Date(e.date);
+          return d.getFullYear() === y && (d.getMonth() + 1) === m;
+        });
+      }
+      filtered.sort((a, b) => new Date(b.date) - new Date(a.date));
+      filtered.forEach(e => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td class="small">${new Date(e.date).toLocaleDateString()}</td>
+                    <td class="small">${e.category}</td>
+                    <td class="small">${e.desc || '-'} </td>
+                    <td class="small">${formatMoney(e.amount)}</td>
+                    <td style="width:70px"><button data-id="${e.id}" class="delBtn">Delete</button></td>`;
+        tableBody.appendChild(tr);
+      });
+      const total = filtered.reduce((s, x) => s + Number(x.amount), 0);
+      totalAmountEl.textContent = formatMoney(total.toFixed(2));
+    }
+
+    function aggregateByCategory(filterMonth) {
+      const map = new Map();
+      expenses.forEach(e => {
+        if (filterMonth) {
+          const [y, m] = filterMonth.split('-').map(Number);
+          const d = new Date(e.date);
+          if (d.getFullYear() !== y || (d.getMonth() + 1) !== m) return;
+        }
+        map.set(e.category, (map.get(e.category) || 0) + Number(e.amount));
+      });
+      return Array.from(map.entries());
+    }
+
+    function dailyTotals(filterMonth) {
+      if (!filterMonth) return [];
+      const [y, m] = filterMonth.split('-').map(Number);
+      const daysInMonth = new Date(y, m, 0).getDate();
+      const dayTotals = Array(daysInMonth).fill(0);
+      expenses.forEach(e => {
+        const d = new Date(e.date);
+        if (d.getFullYear() === y && (d.getMonth() + 1) === m) {
+          const day = d.getDate();
+          dayTotals[day - 1] += Number(e.amount);
+        }
+      });
+      return dayTotals;
+    }
+
+    function renderCharts(filterMonth) {
+      // Category chart (pie)
+      const catData = aggregateByCategory(filterMonth);
+      const labels = catData.map(r => r[0]);
+      const data = catData.map(r => r[1].toFixed(2));
+
+      if (categoryChart) categoryChart.destroy();
+      categoryChart = new Chart(catCtx, {
+        type: 'pie',
+        data: { labels, datasets: [{ data, /* colors left to Chart.js defaults */ }] },
+        options: { plugins: { legend: { position: 'bottom' } } }
+      });
+
+      // Daily totals (bar)
+      const daily = dailyTotals(filterMonth);
+      const dayLabels = daily.map((_, i) => String(i + 1));
+      if (dailyChart) dailyChart.destroy();
+      dailyChart = new Chart(dailyCtx, {
+        type: 'bar',
+        data: { labels: dayLabels, datasets: [{ label: 'Daily total', data: daily }] },
+        options: { scales: { y: { beginAtZero: true } } }
+      });
+    }
+
+    // ---------- Actions ----------
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      const date = document.getElementById('date').value;
+      const category = document.getElementById('category').value;
+      const amount = document.getElementById('amount').value;
+      const desc = document.getElementById('desc').value;
+      if (!date || !category || !amount) return alert('Fill date, category and amount');
+      const expense = { id: uid(), date, category, amount: Number(amount), desc };
+      expenses.push(expense);
+      saveExpenses(expenses);
+      renderAll();
+      form.reset();
+      // keep month selector on the month of the item just added
+      monthSelector.value = date.slice(0, 7);
+    });
+
+    document.getElementById('clearAll').addEventListener('click', () => {
+      if (confirm('Clear all saved expenses? This cannot be undone.')) {
+        expenses = [];
+        saveExpenses(expenses);
+        renderAll();
+      }
+    });
+
+    // Delete using event delegation
+    tableBody.addEventListener('click', (e) => {
+      if (e.target.matches('.delBtn')) {
+        const id = e.target.dataset.id;
+        if (confirm('Delete this expense?')) {
+          expenses = expenses.filter(x => x.id !== id);
+          saveExpenses(expenses);
+          renderAll();
+        }
+      }
+    });
+
+    monthSelector.addEventListener('change', () => renderAll());
+
+    function renderAll() {
+      const month = monthSelector.value || null;
+      renderTable(month);
+      renderCharts(month);
+    }
+
+    // initial render
+    renderAll();
+
+    // Expose simple helpers for debugging in console
+    window._expenses = expenses;
+    window._save = saveExpenses;
+    /*
+    
+    const date = document.getElementById('date');
+    const category = document.getElementById('category');
+    
+    const amount = document.getElementById('amount');
+    const desc = document.getElementById('desc');
+    const addBtn = document.getElementById('submit');
+    const tableBody = document.querySelector('#expensesTable tbody');
+    const totalAmount = document.getElementById('totalAmount');
+    const id = Date.now();
+    let array = localStorage.getItem('expenses') ? JSON.parse(localStorage.getItem('expenses')) : [];
+    window.addEventListener('load', function () {
+        let total = 0;
+        array.map(function (item) {
+            console.log(item)
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td class="small">${new Date(item.date).toLocaleDateString()}</td>
+                        <td class="small">${item.category}</td>
+                        <td class="small">${item.desc || '-'} </td>
+                        <td class="small">${formatMoney(item.amount)}</td>
+                        <td style="width:70px"><button data-id="${item.id}" class="delBtn">Delete</button></td>`;
+            tableBody.appendChild(tr);
+    
+            array.forEach((item) => {
+                total += Number(item.amount);
+            });
+        });
+        totalAmount.textContent = formatMoney(total);
+    
+    })
+    addBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+    
+        let object = { date: date.value, category: category.value, amount: amount.value, desc: desc.value, id: Date.now() };
+    
+        if (date.value === '' || category.value === '' || amount.value === '') {
+            alert('Please fill all the required fields');
+            return;
+        }
+        array.push(object);
+        localStorage.setItem('expenses', JSON.stringify(array));
+        array.map((item) => console.log(item));
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td class="small">${new Date(object.date).toLocaleDateString()}</td>
+                        <td class="small">${object.category}</td>
+                        <td class="small">${object.desc || '-'} </td>
+                        <td class="small">${formatMoney(object.amount)}</td>
+                        <td style="width:70px"><button data-id="${object.id}" class="delBtn">Delete</button></td>`;
+        tableBody.appendChild(tr);
+        let total = 0;
+        array.forEach((item) => {
+            total += Number(item.amount);
+        });
+        totalAmount.textContent = formatMoney(total);
+        date.value = '';
+        amount.value = '';
+        desc.value = '';
+    });
+    function formatMoney(n) { return 'PKR ' + Number(n).toLocaleString(); }
+    const clearAllBtn = document.getElementById('clearAll');
+    clearAllBtn.addEventListener('click', function () {
+        if (confirm("Kya tum iss expense ko delete karna chahte ho?")) {
+            // Yes pressed → yahan code chalega
+            localStorage.removeItem('expenses');
+            totalAmount.textContent = 'PKR 0';
+            tableBody.innerHTML = '';
+            array = [];
+            console.log("Yes, delete kar do");
+        } else {
+            // No pressed → yahan code chalega
+            console.log("No, mat delete karo");
+        }
+    
+    });
+    console.log(array);
+    const delBtns = document.getElementsByClassName('delBtn');
+    
+    tableBody.addEventListener('click', function (e) {
+        if (e.target.classList.contains('delBtn')) {
+    
+            const delId = e.target.getAttribute('data-id');
+    
+            // Remove from array
+            array = array.filter(item => item.id != delId);
+            localStorage.setItem('expenses', JSON.stringify(array));
+    
+            // Remove row
+            e.target.closest('tr').remove();
+    
+            // Recalculate total
+            let total = 0;
+            array.forEach(item => total += Number(item.amount));
+            totalAmount.textContent = formatMoney(total);
+        }
+    });
+    function renderChart(expensesArray) {
+        const ctx = document.getElementById('expenseChart').getContext('2d');
+        if (window.myChart) {
+            window.myChart.destroy();
+        }
+        const categoryTotals = {};
+        expensesArray.forEach(item => {
+            if (!categoryTotals[item.category]) {
+                categoryTotals[item.category] = 0;
+            }
+            categoryTotals[item.category] += Number(item.amount);
+        });
+        console.log(categoryTotals);
+        console.log(array)
+        const labels = Object.keys(categoryTotals);
+    
+        const data = Object.values(categoryTotals)
+        console.log(labels);
+        console.log(data);
+    
+        window.myChart = new Chart(ctx, {
+            type: 'pie',
+            data: {
+                labels: labels,
+                datasets: [{
+                    data: data
+                }]
+            }
+        });
+    }
+    
+    
+    renderChart(array);
+    
+    // // Chart ko update karne ke liye function modify karo
+    addBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        // ... baki code ...
+        renderChart(array);
+    });
+    
+    tableBody.addEventListener('click', function (e) {
+        if (e.target.classList.contains('delBtn')) {
+            // ... baki code ...
+            renderChart(array);
+        }
+    });
+    */
+  </script>
+</body>
+
+</html>
